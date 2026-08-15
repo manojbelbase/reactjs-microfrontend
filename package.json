@@ -1,0 +1,10 @@
+{
+  "name": "react-microfrontend-vite",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "preview": "pnpm -r --parallel preview"
+  }
+}

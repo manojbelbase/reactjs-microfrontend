@@ -1,0 +1,38 @@
+import { federation } from "@module-federation/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { dependencies } from "./package.json";
+
+export default defineConfig(() => ({
+  server: {
+    port: 5002,
+    strictPort: true,
+  },
+  build: {
+    target: "chrome89",
+  },
+  plugins: [
+    federation({
+      name: "remoteCart",
+      filename: "remoteEntry.js",
+      exposes: {
+        "./App": "./src/App.tsx",
+      },
+      shared: {
+        react: {
+          requiredVersion: dependencies.react,
+          singleton: true,
+        },
+        "react-dom": {
+          requiredVersion: dependencies["react-dom"],
+          singleton: true,
+        },
+      },
+      dev: {
+        disableDynamicRemoteTypeHints: true,
+        remoteHmr: true,
+      },
+    }),
+    react(),
+  ],
+}));
