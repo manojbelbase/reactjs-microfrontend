@@ -1,4 +1,5 @@
 import { federation } from "@module-federation/vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { dependencies } from "./package.json";
@@ -17,18 +18,18 @@ export default defineConfig(() => ({
       filename: "remoteEntry.js",
       exposes: {},
       remotes: {
-        remoteProducts: {
+        products: {
           type: "module",
-          name: "remoteProducts",
+          name: "products",
           entry: "http://localhost:5001/remoteEntry.js",
-          entryGlobalName: "remoteProducts",
+          entryGlobalName: "products",
           shareScope: "default",
         },
-        remoteCart: {
+        cart: {
           type: "module",
-          name: "remoteCart",
+          name: "cart",
           entry: "http://localhost:5002/remoteEntry.js",
-          entryGlobalName: "remoteCart",
+          entryGlobalName: "cart",
           shareScope: "default",
         },
       },
@@ -48,5 +49,6 @@ export default defineConfig(() => ({
       },
     }),
     react(),
+    tailwindcss(),
   ],
 }));

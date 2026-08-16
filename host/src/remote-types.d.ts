@@ -1,10 +1,10 @@
-declare module "remoteProducts/App" {
+declare module "products/App" {
   import type { ComponentType } from "react";
   const App: ComponentType;
   export default App;
 }
 
-declare module "remoteCart/App" {
+declare module "cart/App" {
   import type { ComponentType } from "react";
   const App: ComponentType;
   export default App;

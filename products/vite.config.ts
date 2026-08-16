@@ -1,4 +1,5 @@
 import { federation } from "@module-federation/vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { dependencies } from "./package.json";
@@ -13,7 +14,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     federation({
-      name: "remoteProducts",
+      name: "products",
       filename: "remoteEntry.js",
       exposes: {
         "./App": "./src/App.tsx",
@@ -34,5 +35,6 @@ export default defineConfig(() => ({
       },
     }),
     react(),
+    tailwindcss(),
   ],
 }));

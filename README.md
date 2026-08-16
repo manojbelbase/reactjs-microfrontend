@@ -3,23 +3,24 @@
 A step-by-step, working example of **microfrontends** built with **React 19 + Vite 8 + Module Federation** (`@module-federation/vite`), using **pnpm** as the package manager.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                         host  :5000                         │
-│           (shell app that composes the remotes)             │
-└───────────────┬───────────────────────────┬─────────────────┘
+┌───────────────────────────────────────────────────────────────┐
+│                         host  :5000                           │
+│     shell app · React Router · navbar (Products / Cart)       │
+│     lazy-loads remotes per route + cart-count badge           │
+└───────────────┬───────────────────────────┬───────────────────┘
                 │ Module Federation          │
                 │ remoteEntry.js             │
                 ▼                            ▼
 ┌──────────────────────────┐   ┌──────────────────────────┐
-│ remote-products  :5001   │   │ remote-cart      :5002   │
-│ (product grid)           │   │ (cart, listens to        │
-│                          │   │  "cart:add" events)      │
+│ products         :5001   │   │ cart             :5002   │
+│ catalog: search, filters,│   │ quantities, totals,      │
+│ sorting, real cards      │   │ localStorage, event bus  │
 └──────────────────────────┘   └──────────────────────────┘
 ```
 
 All three apps are **separate Vite applications** inside a pnpm workspace. Each can be
 developed, built, and deployed on its own. At runtime the host loads the other two and
-composes them into one page.
+composes them into one experience.
 
 ---
 
@@ -28,8 +29,12 @@ composes them into one page.
 - What a microfrontend is and when it makes sense.
 - Core Module Federation concepts: **host**, **remote**, **exposes**, **remoteEntry.js**, **shared**.
 - How to configure Vite apps with `@module-federation/vite`.
-- How the host loads remotes asynchronously with `React.lazy` + `Suspense`.
-- How two remotes communicate (a `CustomEvent` "event bus" on `window`).
+- How the host lazy-loads remotes **per route** (`React.lazy` + `Suspense` + React Router).
+- How remotes talk to each other and to the host over a `window` **event bus** (`cart:add`, `cart:changed`).
+- A **working cart** that survives refreshes: the host (always running) merges `cart:add`
+  into **localStorage**, the cart remote renders that data, and a `cart:changed` event
+  keeps the navbar badge in sync.
+- Styling everything with **Tailwind CSS v4** (no hand-written CSS files).
 - How to build and preview a production version.
 
 ---
@@ -40,18 +45,20 @@ Prerequisites: Node 18+ and **pnpm** installed.
 
 ```bash
 pnpm install        # install everything in all 3 workspaces
-pnpm dev            # start host :5000, remote-products :5001, remote-cart :5002
+pnpm dev            # start host :5000, products :5001, cart :5002
 ```
 
-Open <http://localhost:5000> and click **Add to cart** on any product. The cart updates —
-even though it lives in a completely different app.
+Open <http://localhost:5000> and click **Products** in the navbar, then **Add to cart**.
+The cart badge in the navbar updates instantly, even though the cart lives in a completely
+different app. Visit the **Cart** page to see quantities, totals and free-shipping logic.
 
-Try opening the remotes on their own: <http://localhost:5001> and
-<http://localhost:5002>. Each one runs standalone. That is the point of microfrontends:
-**independent apps, composed at runtime.**
+> ⚠️ **You must run all three apps.** If only the host is running, the remotes' pages fail
+> with `RUNTIME-008: Failed to load script resources`. The command is **`pnpm dev` from the
+> project root** (or run each in its own terminal):
+> `pnpm --filter products dev`, `pnpm --filter cart dev`, `pnpm --filter host dev`.
 
-> Tip: run each app in its own terminal if you prefer:
-> `pnpm --filter remote-products dev`, `pnpm --filter remote-cart dev`, `pnpm --filter host dev`
+Each remote also runs standalone: <http://localhost:5001> and <http://localhost:5002>.
+That is the point of microfrontends: **independent apps, composed at runtime.**
 
 ---
 
@@ -64,13 +71,19 @@ Try opening the remotes on their own: <http://localhost:5001> and
 ├── host/                      # shell app        :5000
 │   ├── vite.config.ts         #   configures 2 remotes + shared react
 │   └── src/
-│       ├── App.tsx            #   lazy-loads both remotes
+│       ├── main.tsx           #   <BrowserRouter> + render
+│       ├── App.tsx            #   navbar, routes, lazy remotes, cart badge
+│       ├── cartStore.ts       #   host owns the cart session in localStorage
 │       ├── remote-types.d.ts  #   ambient types for remote imports
 │       └── components/ErrorBoundary.tsx
-├── remote-products/           # products app     :5001  (exposes ./App)
-│   └── vite.config.ts
-└── remote-cart/               # cart app         :5002  (exposes ./App)
+├── products/               # catalog app      :5001  (exposes ./App)
+│   ├── vite.config.ts
+│   └── src/products.ts        #   product data + helpers
+└── cart/                   # cart app         :5002  (exposes ./App)
     └── vite.config.ts
+
+All UI is styled with Tailwind CSS v4 utility classes (@tailwindcss/vite) —
+no custom CSS files.
 ```
 
 ---
@@ -89,9 +102,9 @@ that the remote publishes when it builds.
 Declares what it **exposes**. Anything in `exposes` can be consumed by a host.
 
 ```ts
-// remote-products/vite.config.ts (simplified)
+// products/vite.config.ts (simplified)
 federation({
-  name: "remoteProducts", // unique id used by hosts
+  name: "products", // unique id used by hosts
   filename: "remoteEntry.js", // the file hosts load
   exposes: {
     "./App": "./src/App.tsx", // public key -> local file
@@ -109,14 +122,14 @@ Declares the remotes it wants, as **URLs** to their `remoteEntry.js`.
 federation({
   name: "host",
   remotes: {
-    remoteProducts: {
+    products: {
       type: "module",
-      name: "remoteProducts",
+      name: "products",
       entry: "http://localhost:5001/remoteEntry.js",
     },
-    remoteCart: {
+    cart: {
       type: "module",
-      name: "remoteCart",
+      name: "cart",
       entry: "http://localhost:5002/remoteEntry.js",
     },
   },
@@ -129,7 +142,7 @@ federation({
 Host imports a remote using `<remoteName>/<exposedKey>`:
 
 ```tsx
-const ProductsApp = lazy(() => import("remoteProducts/App"));
+const ProductsApp = lazy(() => import("products/App"));
 ```
 
 ### shared — one React instance
@@ -144,55 +157,72 @@ instance, typically the host's, and hand it to every remote. That is why all thr
 
 ## 5. Walkthrough of the key files
 
-### remote-products — exposes a product grid
+### host — shell + routing
 
-- `src/products.ts` — static product data.
-- `src/App.tsx` — the exposed component. Its **Add to cart** button does not know the
-  cart exists; it only broadcasts an event:
+- `src/App.tsx` defines a navbar and three routes. Remotes are lazy-loaded **only when
+  their route is visited**:
+
+```tsx
+const ProductsApp = lazy(() => import("products/App"));
+const CartApp = lazy(() => import("cart/App"));
+
+<Route
+  path="/products"
+  element={
+    <ErrorBoundary>
+      <Suspense fallback={<Loading label="Loading products remote…" />}>
+        <ProductsApp />
+      </Suspense>
+    </ErrorBoundary>
+  }
+/>;
+```
+
+`Suspense` shows a fallback while the remote module loads. `ErrorBoundary` catches
+failures — e.g. if a remote is down — so one broken remote never takes down the shell
+(it even tells you to run `pnpm dev`).
+
+- **Why "Add to cart" works even on the products page:** the cart remote is only mounted
+  on `/cart`, so it can't be the one listening while you're browsing. Instead the host —
+  which is always running — listens for `cart:add` and merges the product into
+  `localStorage` (`src/cartStore.ts`), then broadcasts `cart:changed`. So the cart is
+  **always** captured, even if you never open the cart page.
+
+- The host also listens for `cart:changed` and shows a **count badge** on the Cart link.
+  This is host ↔ remote communication over the event bus.
+
+- `src/remote-types.d.ts` — since the remotes are not npm packages, TypeScript needs
+  declarations for `products/App` and `cart/App`. (The plugin can also
+  generate these automatically with `dts: true`; the manual file keeps the example
+  explicit.)
+
+### products — a real catalog
+
+- `src/products.ts` — typed product data (price, category, rating, stock).
+- `src/App.tsx` — search box, category + sort dropdowns, stock hints, and an "Add"
+  button that gives instant "✓ Added" feedback. It never imports the cart; it only
+  **broadcasts**:
 
 ```tsx
 window.dispatchEvent(new CustomEvent("cart:add", { detail: product }));
 ```
 
-### remote-cart — the other side of the event bus
+### cart — a UI over the shared cart store
 
-- `src/App.tsx` — listens for `cart:add` on `window` and keeps its own local state.
-  It never imports anything from `remote-products`; the two apps are fully decoupled.
-
-```tsx
-window.addEventListener("cart:add", (event) => {
-  const product = (event as CustomEvent<Product>).detail;
-  // add to items...
-});
-```
-
-This "event bus" is the simplest way for microfrontends to communicate without a shared
-state library (alternatives: a shared Zustand/Redux store, or a shared context).
-
-### host — composes the page
-
-- `src/App.tsx` — loads both remotes asynchronously:
+- `src/App.tsx` — reads the cart from `localStorage` (same key the host writes), renders
+  quantity steppers, line totals, subtotal / shipping / tax / total, and an order
+  summary. It re-syncs whenever a `cart:changed` event fires (JSON-compare guard stops
+  event loops). Refresh the page — the cart survives.
+- Every change it makes (qty, remove, clear, checkout) is persisted and announced:
 
 ```tsx
-const ProductsApp = lazy(() => import("remoteProducts/App"));
-const CartApp = lazy(() => import("remoteCart/App"));
-
-<ErrorBoundary>
-  <Suspense fallback={<Loading label="Loading products remote…" />}>
-    <ProductsApp />
-  </Suspense>
-</ErrorBoundary>;
+window.dispatchEvent(new CustomEvent("cart:changed", { detail: { count } }));
 ```
 
-`React.lazy` only fetches the remote module when the component first renders (code
-splitting across apps). `Suspense` shows a fallback while it loads. `ErrorBoundary`
-catches failures — e.g. if a remote is down — so one broken remote never takes down
-the whole shell.
-
-- `src/remote-types.d.ts` — since the remotes are not npm packages, TypeScript needs
-  declarations for `remoteProducts/App` and `remoteCart/App`. (The plugin can also
-  generate these automatically with `dts: true`; the manual file keeps the example
-  explicit.)
+The two remotes never import each other's code — they are fully decoupled and only
+communicate through browser events + a shared `localStorage` key. That shared
+contract (`cart:add` / `cart:changed` / `microfrontend-cart-v1`) is the only thing
+they agree on.
 
 ---
 
@@ -217,8 +247,13 @@ rely on.
 
 `@module-federation/vite` supports plain Vite dev servers (`remoteHmr: true` in the
 config), so the remotes run in dev mode just like the host, and the host pulls
-`remoteEntry.js` straight from each dev server. Restart the dev servers if you change a
-remote's **federation config** (exposes, name, ports) — source edits hot-reload normally.
+`remoteEntry.js` straight from each dev server (cross-origin requests are allowed by
+Vite's dev server CORS). Restart the dev servers if you change a remote's **federation
+config** (exposes, name, ports) — source edits hot-reload normally.
+
+If you ever run into dev-mode edge cases, the alternative workflow is to serve the
+remotes as production builds (`pnpm build` then `pnpm preview` in the remote folders)
+while the host stays in dev — the host doesn't care how the `remoteEntry.js` is served.
 
 ---
 
@@ -239,9 +274,9 @@ remote's **federation config** (exposes, name, ports) — source edits hot-reloa
 
 ## 9. Next steps / going deeper
 
-- Add **routing** to the host (React Router) and lazy-load remotes per route.
-- Share state with a singleton **Zustand** store declared in `shared`.
+- Share a **Zustand** store (in `shared`) instead of the event bus for more complex state.
 - Generate remote types automatically with `dts: true` in the federation config.
+- Add **auth**, product detail routes, or a checkout flow inside the remotes.
 - Deploy each app behind immutable-asset caching (content-hashed chunks + short-TTL
   `remoteEntry.js`).
 - Compare with other compositions: native ESM via import maps, or Single-SPA for
@@ -255,11 +290,11 @@ remote's **federation config** (exposes, name, ports) — source edits hot-reloa
 
 ## 10. Troubleshooting
 
-| Symptom                                               | Likely cause / fix                                                                                   |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| "Failed to get remoteEntry exports" in the console    | A remote isn't running, or its port changed. Start it / update the `entry` URL.                      |
-| Blank panel + browser console 404 on `remoteEntry.js` | Remote server not started. Run `pnpm dev`.                                                           |
-| "Two instances of React" / context not shared         | `react`/`react-dom` not in `shared` with `singleton: true` on every app.                             |
-| Port already in use                                   | `strictPort` is on by design; change the port in that app's `vite.config.ts` and the host's `entry`. |
+| Symptom                                               | Likely cause / fix                                                                                                                                                   |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RUNTIME-008: Failed to load script resources`        | A remote isn't running. Run **`pnpm dev` from the project root** so `:5001` and `:5002` are up, then Retry.                                                          |
+| Blank panel + browser console 404 on `remoteEntry.js` | Remote server not started. Start it / check the port.                                                                                                                |
+| "Two instances of React" / context not shared         | `react`/`react-dom` not in `shared` with `singleton: true` on every app.                                                                                             |
+| Port already in use                                   | A previous `pnpm dev` left orphaned node processes (common on Windows when killing with Ctrl+C). Run **`pnpm stop`** to free `:5000`–`:5002`, then `pnpm dev` again. |
 
 Happy hacking! 🚀

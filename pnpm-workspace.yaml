@@ -1,4 +1,4 @@
 packages:
   - host
-  - remote-products
-  - remote-cart
+  - products
+  - cart
