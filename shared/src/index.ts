@@ -13,13 +13,14 @@ export interface Product {
   accent: string;
 }
 
+export type CartItem = Product & { quantity: number };
+export type CartProduct = Omit<CartItem, "quantity">;
+
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
 
-export function stockStatus(stock: number): StockStatus {
-  if (stock === 0) return "out_of_stock";
-  if (stock <= 20) return "low_stock";
-  return "in_stock";
-}
+export const CART_STORAGE_KEY = "microfrontend-cart-v1";
+export const CART_ADD_EVENT = "cart:add";
+export const CART_CHANGED_EVENT = "cart:changed";
 
 export const categories: Category[] = [
   "Audio",
@@ -27,6 +28,51 @@ export const categories: Category[] = [
   "Input",
   "Accessories",
 ];
+
+export function stockStatus(stock: number): StockStatus {
+  if (stock === 0) return "out_of_stock";
+  if (stock <= 20) return "low_stock";
+  return "in_stock";
+}
+
+export function loadCart(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCart(items: CartItem[]): void {
+  window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+}
+
+export function cartCount(items: CartItem[]): number {
+  return items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+export function announceCart(items: CartItem[]): void {
+  window.dispatchEvent(
+    new CustomEvent(CART_CHANGED_EVENT, { detail: { count: cartCount(items) } })
+  );
+}
+
+export function addProduct(product: CartProduct): void {
+  const items = loadCart();
+  const existing = items.find((item) => item.id === product.id);
+  const next = existing
+    ? items.map((item) =>
+        item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+      )
+    : [...items, { ...product, quantity: 1 }];
+  saveCart(next);
+  announceCart(next);
+}
+
+export function dispatchAddToCart(product: Product): void {
+  window.dispatchEvent(new CustomEvent(CART_ADD_EVENT, { detail: product }));
+}
 
 export const products: Product[] = [
   {

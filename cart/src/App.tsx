@@ -1,41 +1,16 @@
 import { useEffect, useState } from "react";
 import "./index.css";
+import {
+  announceCart,
+  CART_STORAGE_KEY,
+  loadCart,
+  saveCart,
+  type CartItem,
+} from "@store/shared";
 
-interface Product {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  emoji: string;
-  accent: string;
-}
-
-interface CartItem extends Product {
-  quantity: number;
-}
-
-const KEY = "microfrontend-cart-v1";
 const FREE_SHIPPING_THRESHOLD = 50;
 const SHIPPING_FEE = 5.99;
 const TAX_RATE = 0.08;
-
-function loadCart(): CartItem[] {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as CartItem[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCart(items: CartItem[]) {
-  window.localStorage.setItem(KEY, JSON.stringify(items));
-}
-
-function announce(items: CartItem[]) {
-  const count = items.reduce((sum, item) => sum + item.quantity, 0);
-  window.dispatchEvent(new CustomEvent("cart:changed", { detail: { count } }));
-}
 
 export default function CartApp() {
   const [items, setItems] = useState<CartItem[]>(loadCart);
@@ -51,9 +26,9 @@ export default function CartApp() {
   // Persist + broadcast; JSON guard stops event loops.
   useEffect(() => {
     const serialized = JSON.stringify(items);
-    if (serialized !== window.localStorage.getItem(KEY)) {
+    if (serialized !== window.localStorage.getItem(CART_STORAGE_KEY)) {
       saveCart(items);
-      announce(items);
+      announceCart(items);
     }
   }, [items]);
 

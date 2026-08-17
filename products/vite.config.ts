@@ -19,6 +19,7 @@ export default defineConfig(() => ({
       exposes: {
         "./App": "./src/App.tsx",
       },
+      dts: true,
       shared: {
         react: {
           requiredVersion: dependencies.react,

@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import "./index.css";
 import {
   categories,
+  dispatchAddToCart,
   products,
   stockStatus,
   type Product,
-} from "./products";
+} from "@store/shared";
 
 type SortKey = "featured" | "price-asc" | "price-desc" | "rating";
 
@@ -35,7 +36,7 @@ export default function ProductsApp() {
   }, [query, category, sort]);
 
   const addToCart = (product: Product) => {
-    window.dispatchEvent(new CustomEvent("cart:add", { detail: product }));
+    dispatchAddToCart(product);
     setAddedId(product.id);
     window.setTimeout(() => setAddedId(null), 1500);
   };

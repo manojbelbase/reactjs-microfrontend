@@ -10,6 +10,9 @@ importers:
 
   cart:
     dependencies:
+      '@store/shared':
+        specifier: workspace:*
+        version: link:../shared
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -44,6 +47,9 @@ importers:
 
   host:
     dependencies:
+      '@store/shared':
+        specifier: workspace:*
+        version: link:../shared
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -81,6 +87,9 @@ importers:
 
   products:
     dependencies:
+      '@store/shared':
+        specifier: workspace:*
+        version: link:../shared
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -112,6 +121,8 @@ importers:
       vite:
         specifier: 8.1.0
         version: 8.1.0(jiti@2.7.0)
+
+  shared: {}
 
 packages:
 

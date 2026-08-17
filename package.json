@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "preview": "pnpm -r --parallel preview"
+    "preview": "pnpm -r --parallel preview",
+    "stop": "powershell -NoProfile -Command \"Get-NetTCPConnection -State Listen -LocalPort 5000,5001,5002 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; Write-Host 'Ports 5000-5002 freed'\""
   }
 }

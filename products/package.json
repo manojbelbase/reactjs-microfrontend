@@ -9,6 +9,7 @@
     "preview": "vite preview --port 5001 --strictPort"
   },
   "dependencies": {
+    "@store/shared": "workspace:*",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

@@ -66,21 +66,25 @@ That is the point of microfrontends: **independent apps, composed at runtime.**
 
 ```
 .
-├── pnpm-workspace.yaml        # workspace: host + 2 remotes
+├── pnpm-workspace.yaml        # workspace: host + 2 remotes + shared
 ├── package.json               # root scripts (dev / build / preview)
+├── shared/                    # @store/shared — shared source package
+│   └── src/index.ts           #   Product/CartItem types, cart localStorage
+│                              #   utilities (addProduct, loadCart, …), event
+│                              #   bus helpers, and the product catalog
 ├── host/                      # shell app        :5000
 │   ├── vite.config.ts         #   configures 2 remotes + shared react
 │   └── src/
 │       ├── main.tsx           #   <BrowserRouter> + render
 │       ├── App.tsx            #   navbar, routes, lazy remotes, cart badge
-│       ├── cartStore.ts       #   host owns the cart session in localStorage
-│       ├── remote-types.d.ts  #   ambient types for remote imports
+│       ├── remote.d.ts        #   ambient types for remote imports
 │       └── components/ErrorBoundary.tsx
 ├── products/               # catalog app      :5001  (exposes ./App)
 │   ├── vite.config.ts
-│   └── src/products.ts        #   product data + helpers
+│   └── src/App.tsx            #   imports data + helpers from @store/shared
 └── cart/                   # cart app         :5002  (exposes ./App)
-    └── vite.config.ts
+    ├── vite.config.ts
+    └── src/App.tsx            #   imports cart store utilities from @store/shared
 
 All UI is styled with Tailwind CSS v4 utility classes (@tailwindcss/vite) —
 no custom CSS files.
@@ -185,8 +189,8 @@ failures — e.g. if a remote is down — so one broken remote never takes down 
 - **Why "Add to cart" works even on the products page:** the cart remote is only mounted
   on `/cart`, so it can't be the one listening while you're browsing. Instead the host —
   which is always running — listens for `cart:add` and merges the product into
-  `localStorage` (`src/cartStore.ts`), then broadcasts `cart:changed`. So the cart is
-  **always** captured, even if you never open the cart page.
+  `localStorage` (`addProduct` from `@store/shared`), then broadcasts `cart:changed`. So
+  the cart is **always** captured, even if you never open the cart page.
 
 - The host also listens for `cart:changed` and shows a **count badge** on the Cart link.
   This is host ↔ remote communication over the event bus.
@@ -198,10 +202,9 @@ failures — e.g. if a remote is down — so one broken remote never takes down 
 
 ### products — a real catalog
 
-- `src/products.ts` — typed product data (price, category, rating, stock).
 - `src/App.tsx` — search box, category + sort dropdowns, stock hints, and an "Add"
   button that gives instant "✓ Added" feedback. It never imports the cart; it only
-  **broadcasts**:
+  **broadcasts** (`dispatchAddToCart` from `@store/shared`):
 
 ```tsx
 window.dispatchEvent(new CustomEvent("cart:add", { detail: product }));
@@ -274,7 +277,9 @@ while the host stays in dev — the host doesn't care how the `remoteEntry.js` i
 
 ## 9. Next steps / going deeper
 
-- Share a **Zustand** store (in `shared`) instead of the event bus for more complex state.
+- Drop shared React components into `@store/shared` (it's a source package, bundled
+  into each app — no federation config needed).
+- Add a **Zustand** store to `@store/shared` instead of the event bus for more complex state.
 - Generate remote types automatically with `dts: true` in the federation config.
 - Add **auth**, product detail routes, or a checkout flow inside the remotes.
 - Deploy each app behind immutable-asset caching (content-hashed chunks + short-TTL

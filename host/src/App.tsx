@@ -6,7 +6,7 @@ import {
   cartCount,
   loadCart,
   type CartProduct,
-} from "./cartStore";
+} from "@store/shared";
 
 const ProductsApp = lazy(() => import("products/App"));
 const CartApp = lazy(() => import("cart/App"));
@@ -16,10 +16,9 @@ function Loading({ label }: { label: string }) {
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold ${
-    isActive
-      ? "bg-blue-50 text-blue-600"
-      : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+  `inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold ${isActive
+    ? "bg-blue-50 text-blue-600"
+    : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
   }`;
 
 export default function App() {
